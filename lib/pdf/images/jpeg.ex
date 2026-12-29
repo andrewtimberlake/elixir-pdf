@@ -11,43 +11,26 @@ defmodule Pdf.Images.JPEG do
             color_type: nil,
             image_data: <<>>
 
-  @doc ~S"""
-  Decodes an image and returns the bit depth, height, width and colour color_type
-
-  Examples:
-
-      > Pdf.Image.JPEG.decode("path/to/image.jpg")
-      %Pdf.Image.JPEG{bit_depth: 8, height: 75, width: 100, color_type: 3}
-  """
+  @doc "Reads the JPEG frame dimensions, sample precision and component count."
   def decode(image_data) do
-    parse_jpeg(image_data)
-  end
+    case FormatParser.parse(image_data) do
+      %FormatParser.Image{
+        format: :jpg,
+        width_px: width,
+        height_px: height,
+        intrinsics: %{frames: [frame | _]}
+      }
+      when is_integer(height) and height > 0 and width > 0 ->
+        %__MODULE__{
+          bit_depth: frame.sample_precision,
+          height: height,
+          width: width,
+          color_type: frame.component_count
+        }
 
-  defp parse_jpeg(<<255, 216, rest::binary>>), do: parse_jpeg(rest)
-
-  [192, 193, 194, 195, 197, 198, 199, 201, 202, 203, 205, 206, 207]
-  |> Enum.each(fn code ->
-    defp parse_jpeg(<<255, unquote(code), _length::unsigned-integer-size(16), rest::binary>>),
-      do: parse_image_data(rest)
-  end)
-
-  defp parse_jpeg(<<255, _code, length::unsigned-integer-size(16), rest::binary>>) do
-    {:ok, data} = chomp(rest, length - 2)
-    parse_jpeg(data)
-  end
-
-  def parse_image_data(
-        <<bits, height::unsigned-integer-size(16), width::unsigned-integer-size(16), color_type,
-          _rest::binary>>
-      ) do
-    %__MODULE__{bit_depth: bits, height: height, width: width, color_type: color_type}
-  end
-
-  def parse_image_data(_, _), do: {:error, :parse_error}
-
-  defp chomp(data, length) do
-    data = :erlang.binary_part(data, {length, byte_size(data) - length})
-    {:ok, data}
+      _ ->
+        {:error, :parse_error}
+    end
   end
 
   def prepare_image(image_data) do
