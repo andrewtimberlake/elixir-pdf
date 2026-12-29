@@ -28,6 +28,8 @@ defmodule Pdf.Mixfile do
 
   defp deps do
     [
+      {:format_parser, "~> 2.22.0"},
+
       # Code style
       {:credo, "~> 1.0", only: [:dev, :test]},
 
